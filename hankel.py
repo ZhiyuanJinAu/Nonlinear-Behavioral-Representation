@@ -28,13 +28,22 @@ def hankel(z, L):
 
 
 def direct(A, B, L):
+    """Map [u_0,...,u_{L-1},x_0] to stacked inputs and states through x_{L-1}."""
     O = np.vstack([np.linalg.matrix_power(A,k) for k in range(L)])
-    M = np.zeros((3*L,L+2))
-    M[:L,:L] = np.eye(L)
-    M[L:,L:] = O
+    T = np.zeros((2*L, L))
     for j in range(L-1):
-        M[L+2*(j+1):,j:j+1] = O[:2*(L-j-1)] @ B
-    return M
+        T[2*(j+1):, j:j+1] = O[:2*(L-j-1)] @ B
+    return np.block([[np.eye(L), np.zeros((L, 2))], [T, O]])
+
+
+def save_images():
+    """Construct equilibrium image matrices independently of trajectory data."""
+    folder = Path('results') / 'direct'
+    folder.mkdir(parents=True, exist_ok=True)
+    systems = [linearize(theta) for theta in ANGLES]
+    for L in HORIZONS:
+        M = np.stack([direct(a, b, L) for a, b in systems])
+        np.savez_compressed(folder / f'L{L}.npz', theta=ANGLES, M=M)
 
 
 def basis(Z):
@@ -79,5 +88,6 @@ def run(T):
 
 
 if __name__ == '__main__':
+    save_images()
     if run(200):
         run(110)  # Separate shorter record to diagnose unstable growth
